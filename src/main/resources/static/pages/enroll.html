@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enroll Student to Courses - SMS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-banner">
+    <h1>Enroll Student to Courses</h1>
+    <button class="btn" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.5)"
+      onclick="location.href='students.html'">← Back to Students</button>
+  </div>
+
+  <div class="enroll-grid" style="margin-top:24px">
+    <!-- Course Selection -->
+    <div class="card" style="margin:0">
+      <div class="card-header" style="justify-content:space-between">
+        <span>📋 Course Selection</span>
+        <span style="font-size:0.82rem;color:#888;font-weight:400">Multi-select allowed</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50px">SELECT</th>
+              <th>COURSE NAME</th>
+              <th style="text-align:right">FEE</th>
+            </tr>
+          </thead>
+          <tbody id="courseCheckboxes">
+            <tr><td colspan="3" style="text-align:center;padding:20px;color:#aaa">Loading courses...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-card" style="align-self:start">
+      <h3>👤 Student &amp; Summary</h3>
+
+      <label style="font-size:0.88rem;font-weight:500;color:#555;display:block;margin-bottom:6px">Select Student</label>
+      <select id="studentSelect" onchange="onStudentChange()" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;margin-bottom:16px">
+        <option value="">Select a student</option>
+      </select>
+
+      <div id="studentInfo" style="display:none;background:#f9f9f9;border-radius:8px;padding:14px;margin-bottom:16px">
+        <div style="font-size:0.8rem;color:#888;margin-bottom:2px">Selected Student</div>
+        <div style="font-weight:700" id="selectedStudentName">—</div>
+        <div style="font-size:0.85rem;color:#666" id="selectedStudentEmail">—</div>
+      </div>
+
+      <div class="summary-item">Courses Selected: <strong id="countSelected">0</strong></div>
+      <div class="summary-item total-fee">Total Fee: <span id="totalFee">$0.00</span></div>
+
+      <div id="selectedCourseList" style="margin-top:12px"></div>
+
+      <div style="margin-top:20px;display:flex;gap:10px">
+        <button class="btn btn-secondary" style="flex:1" onclick="location.href='students.html'">← Cancel</button>
+        <button class="btn btn-primary" style="flex:1" onclick="enrollStudent()">✅ Enroll</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('enroll.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  let allCourses = [];
+  let preselectedStudentId = null;
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('studentId')) preselectedStudentId = params.get('studentId');
+
+  async function loadData() {
+    try {
+      const [courses, students] = await Promise.all([
+        Http.get('/api/courses/active'),
+        Http.get('/api/students')
+      ]);
+      allCourses = courses;
+
+      // Populate course checkboxes
+      document.getElementById('courseCheckboxes').innerHTML = courses.map(c => `
+        <tr class="course-row">
+          <td><input type="checkbox" value="${c.id}" data-fee="${c.courseFee}" data-name="${c.courseName}" onchange="updateSummary()"></td>
+          <td>${c.courseName}</td>
+          <td style="text-align:right">$${parseFloat(c.courseFee).toFixed(2)}</td>
+        </tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:#aaa;padding:20px">No active courses</td></tr>';
+
+      // Populate student dropdown
+      const select = document.getElementById('studentSelect');
+      students.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.fullName} (${s.studentId})`;
+        opt.dataset.email = s.email;
+        opt.dataset.name = s.fullName;
+        select.appendChild(opt);
+      });
+
+      // Pre-select student if navigated from students page
+      if (preselectedStudentId) {
+        select.value = preselectedStudentId;
+        onStudentChange();
+        // Pre-check current courses
+        try {
+          const enrolled = await Http.get(`/api/students/${preselectedStudentId}/courses`);
+          const enrolledIds = enrolled.map(c => c.id.toString());
+          document.querySelectorAll('#courseCheckboxes input[type=checkbox]').forEach(cb => {
+            if (enrolledIds.includes(cb.value)) cb.checked = true;
+          });
+          updateSummary();
+        } catch(e) {}
+      }
+    } catch (e) { showToast('Failed to load data', 'error'); }
+  }
+
+  function onStudentChange() {
+    const select = document.getElementById('studentSelect');
+    const opt = select.options[select.selectedIndex];
+    const info = document.getElementById('studentInfo');
+    if (select.value) {
+      document.getElementById('selectedStudentName').textContent = opt.dataset.name || opt.textContent;
+      document.getElementById('selectedStudentEmail').textContent = opt.dataset.email || '';
+      info.style.display = 'block';
+    } else {
+      info.style.display = 'none';
+    }
+  }
+
+  function updateSummary() {
+    const checkboxes = document.querySelectorAll('#courseCheckboxes input[type=checkbox]:checked');
+    let total = 0;
+    const names = [];
+    checkboxes.forEach(cb => {
+      total += parseFloat(cb.dataset.fee) || 0;
+      names.push(cb.dataset.name);
+    });
+    document.getElementById('countSelected').textContent = checkboxes.length;
+    document.getElementById('totalFee').textContent = '$' + total.toFixed(2);
+    document.getElementById('selectedCourseList').innerHTML = names.length
+      ? '<div style="font-size:0.85rem;font-weight:500;color:#555;margin-bottom:4px">Selected Courses</div><ul class="selected-course-list">' + names.map(n => `<li>${n}</li>`).join('') + '</ul>'
+      : '';
+  }
+
+  async function enrollStudent() {
+    const studentId = document.getElementById('studentSelect').value;
+    if (!studentId) { showToast('Please select a student.', 'error'); return; }
+    const checkboxes = document.querySelectorAll('#courseCheckboxes input[type=checkbox]:checked');
+    const courseIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+    if (!courseIds.length) { showToast('Please select at least one course.', 'error'); return; }
+
+    try {
+      await Http.post('/api/enroll', { studentId: parseInt(studentId), courseIds });
+      showToast(`Student enrolled in ${courseIds.length} course(s)!`);
+      setTimeout(() => location.href = 'students.html', 1200);
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  loadData();
+</script>
+</body>
+</html>

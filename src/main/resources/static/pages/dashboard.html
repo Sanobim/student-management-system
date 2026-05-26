@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - Student Management System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-header">
+    <h1 class="page-title">Dashboard</h1>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-info">
+        <h4>Total Students</h4>
+        <div class="stat-value" id="totalStudents">—</div>
+      </div>
+      <div class="stat-icon">👥</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="stat-info">
+        <h4>Total Courses</h4>
+        <div class="stat-value" id="totalCourses">—</div>
+      </div>
+      <div class="stat-icon">📚</div>
+    </div>
+    <div class="stat-card cyan">
+      <div class="stat-info">
+        <h4>Top Performing Course</h4>
+        <div class="stat-value" id="topCourse" style="font-size:1.5rem">—</div>
+      </div>
+      <div class="stat-icon">🏆</div>
+    </div>
+    <div class="stat-card gray">
+      <div class="stat-info">
+        <h4>Students Enrolled This Month</h4>
+        <div class="stat-value" id="enrolledMonth">—</div>
+      </div>
+      <div class="stat-icon">👤</div>
+    </div>
+  </div>
+
+  <!-- Recent Registrations -->
+  <div class="card">
+    <div class="card-header">📋 Recent Student Registrations</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Course</th><th>Enroll Date</th><th>Duration</th>
+          </tr>
+        </thead>
+        <tbody id="recentTable">
+          <tr><td colspan="5" style="text-align:center;padding:20px;color:#aaa">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('dashboard.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  async function loadDashboard() {
+    try {
+      const data = await Http.get('/api/dashboard');
+      document.getElementById('totalStudents').textContent = data.totalStudents.toLocaleString();
+      document.getElementById('totalCourses').textContent = data.totalCourses;
+      document.getElementById('topCourse').textContent = data.topPerformingCourse;
+      document.getElementById('enrolledMonth').textContent = data.studentsEnrolledThisMonth;
+
+      const tbody = document.getElementById('recentTable');
+      if (!data.recentRegistrations.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#aaa">No data yet</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.recentRegistrations.map(r => `
+        <tr>
+          <td>${r.studentId}</td>
+          <td>${r.name}</td>
+          <td>${r.course}</td>
+          <td>${r.enrollDate}</td>
+          <td>${r.duration}</td>
+        </tr>`).join('');
+    } catch (e) {
+      showToast('Failed to load dashboard', 'error');
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

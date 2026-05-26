@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Student - SMS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-header">
+    <h1 class="page-title">Edit Student</h1>
+    <button class="btn btn-outline" onclick="location.href='students.html'">← Back to List</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">✏️ Edit Student Details</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>First Name</label>
+        <input type="text" id="firstName">
+      </div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input type="text" id="lastName">
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="email">
+      </div>
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="text" id="phone">
+      </div>
+      <div class="form-group">
+        <label>Is Active</label>
+        <select id="isActive">
+          <option value="true">Yes</option>
+          <option value="false">No</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Address</label>
+        <textarea id="address"></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="location.href='students.html'">Cancel</button>
+      <button class="btn btn-primary" onclick="updateStudent()">💾 Update Student</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('students.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  const studentId = new URLSearchParams(location.search).get('id');
+  if (!studentId) location.href = 'students.html';
+
+  async function loadStudent() {
+    try {
+      const s = await Http.get(`/api/students/${studentId}`);
+      document.getElementById('firstName').value = s.firstName;
+      document.getElementById('lastName').value  = s.lastName;
+      document.getElementById('email').value     = s.email;
+      document.getElementById('phone').value     = s.phone || '';
+      document.getElementById('isActive').value  = s.isActive;
+      document.getElementById('address').value   = s.address || '';
+    } catch (e) { showToast('Failed to load student', 'error'); }
+  }
+
+  async function updateStudent() {
+    const data = {
+      firstName: document.getElementById('firstName').value.trim(),
+      lastName:  document.getElementById('lastName').value.trim(),
+      email:     document.getElementById('email').value.trim(),
+      phone:     document.getElementById('phone').value.trim(),
+      isActive:  document.getElementById('isActive').value === 'true',
+      address:   document.getElementById('address').value.trim()
+    };
+
+    if (!data.firstName || !data.lastName || !data.email) {
+      showToast('Name and email are required.', 'error'); return;
+    }
+
+    try {
+      await Http.put(`/api/students/${studentId}`, data);
+      showToast('Student updated successfully!');
+      setTimeout(() => location.href = 'students.html', 1200);
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  loadStudent();
+</script>
+</body>
+</html>

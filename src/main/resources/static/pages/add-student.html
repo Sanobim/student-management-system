@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Student - SMS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-header">
+    <h1 class="page-title">Add New Student</h1>
+    <button class="btn btn-outline" onclick="location.href='students.html'">← Back to List</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">👤 Student Details</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>First Name</label>
+        <input type="text" id="firstName" placeholder="e.g. John">
+      </div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input type="text" id="lastName" placeholder="e.g. Doe">
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="email" placeholder="e.g. john.doe@example.com">
+      </div>
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="text" id="phone" placeholder="e.g. +1 234 567 8900">
+      </div>
+      <div class="form-group full">
+        <label>Address</label>
+        <textarea id="address" placeholder="Enter full address..."></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="resetForm()">Reset</button>
+      <button class="btn btn-primary" onclick="saveStudent()">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('students.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  async function saveStudent() {
+    const data = {
+      firstName: document.getElementById('firstName').value.trim(),
+      lastName:  document.getElementById('lastName').value.trim(),
+      email:     document.getElementById('email').value.trim(),
+      phone:     document.getElementById('phone').value.trim(),
+      address:   document.getElementById('address').value.trim()
+    };
+
+    if (!data.firstName || !data.lastName || !data.email) {
+      showToast('First name, last name, and email are required.', 'error'); return;
+    }
+
+    try {
+      await Http.post('/api/students', data);
+      showToast('Student created successfully!');
+      setTimeout(() => location.href = 'students.html', 1200);
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  function resetForm() {
+    ['firstName','lastName','email','phone','address'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+  }
+</script>
+</body>
+</html>

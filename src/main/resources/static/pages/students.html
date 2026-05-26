@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Students - SMS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-header">
+    <h1 class="page-title">Students</h1>
+    <button class="btn btn-primary" onclick="location.href='add-student.html'">+ Add New Student</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">🎓 Student List</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Name</th><th>Email</th><th>Phone</th>
+            <th>Status</th><th>Courses</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="studentsTable">
+          <tr><td colspan="7" style="text-align:center;padding:20px;color:#aaa">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div id="viewModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:28px;width:500px;max-width:95vw">
+    <h3 style="margin-bottom:16px">Student Details</h3>
+    <div id="viewContent"></div>
+    <div style="margin-top:20px;text-align:right;display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-primary" id="enrollBtn">Enroll to Courses</button>
+      <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('students.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  async function loadStudents() {
+    try {
+      const students = await Http.get('/api/students');
+      const tbody = document.getElementById('studentsTable');
+      if (!students.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#aaa">No students found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = students.map(s => `
+        <tr>
+          <td>#${s.studentId}</td>
+          <td>${s.fullName}</td>
+          <td>${s.email}</td>
+          <td>${s.phone || '—'}</td>
+          <td><span class="badge ${s.isActive ? 'badge-success' : 'badge-danger'}">${s.isActive ? 'Active' : 'Inactive'}</span></td>
+          <td>${s.enrolledCourses}</td>
+          <td style="display:flex;gap:6px">
+            <button class="btn-icon btn-view" onclick="viewStudent(${s.id})">👁</button>
+            <button class="btn-icon btn-edit" onclick="location.href='edit-student.html?id=${s.id}'">✏️</button>
+            <button class="btn-icon btn-delete" onclick="deleteStudent(${s.id})">🗑</button>
+          </td>
+        </tr>`).join('');
+    } catch (e) { showToast('Failed to load students', 'error'); }
+  }
+
+  async function viewStudent(id) {
+    try {
+      const s = await Http.get(`/api/students/${id}`);
+      const courses = await Http.get(`/api/students/${id}/courses`);
+      const courseList = courses.length
+        ? courses.map(c => `<li>${c.courseName} (${c.courseCode})</li>`).join('')
+        : '<li>Not enrolled in any course</li>';
+
+      document.getElementById('viewContent').innerHTML = `
+        <p><strong>Student ID:</strong> #${s.studentId}</p>
+        <p><strong>Name:</strong> ${s.fullName}</p>
+        <p><strong>Email:</strong> ${s.email}</p>
+        <p><strong>Phone:</strong> ${s.phone || '—'}</p>
+        <p><strong>Address:</strong> ${s.address || '—'}</p>
+        <p><strong>Status:</strong> ${s.isActive ? 'Active' : 'Inactive'}</p>
+        <p style="margin-top:8px"><strong>Enrolled Courses:</strong></p>
+        <ul style="padding-left:20px;margin-top:4px;font-size:0.9rem">${courseList}</ul>`;
+
+      document.getElementById('enrollBtn').onclick = () => {
+        location.href = `enroll.html?studentId=${id}`;
+      };
+      document.getElementById('viewModal').style.display = 'flex';
+    } catch (e) { showToast('Failed to load student', 'error'); }
+  }
+
+  async function deleteStudent(id) {
+    if (!confirmDelete('Delete this student?')) return;
+    try {
+      await Http.delete(`/api/students/${id}`);
+      showToast('Student deleted');
+      loadStudents();
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  function closeModal() {
+    document.getElementById('viewModal').style.display = 'none';
+  }
+
+  loadStudents();
+</script>
+</body>
+</html>

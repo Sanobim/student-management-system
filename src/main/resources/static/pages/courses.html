@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Courses - Student Management System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebarContainer"></div>
+
+<div id="mainContent" class="main-content">
+  <div id="topbarContainer"></div>
+
+  <div class="page-header">
+    <h1 class="page-title">Courses</h1>
+    <button class="btn btn-primary" onclick="location.href='add-course.html'">+ Add New Course</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">📋 Course List</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Course Name</th><th>Course Code</th>
+            <th>Course Fees</th><th>Duration</th><th>Status</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="coursesTable">
+          <tr><td colspan="7" style="text-align:center;padding:20px;color:#aaa">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div id="viewModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;display:none;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:12px;padding:28px;width:480px;max-width:95vw">
+    <h3 style="margin-bottom:16px">Course Details</h3>
+    <div id="viewContent"></div>
+    <div style="margin-top:20px;text-align:right">
+      <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+  Auth.requireAuth();
+  document.getElementById('sidebarContainer').innerHTML = renderSidebar('courses.html');
+  document.getElementById('topbarContainer').innerHTML = renderTopbar();
+  initSidebar();
+
+  async function loadCourses() {
+    try {
+      const courses = await Http.get('/api/courses');
+      const tbody = document.getElementById('coursesTable');
+      if (!courses.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#aaa">No courses found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = courses.map(c => `
+        <tr>
+          <td>${c.id}</td>
+          <td>${c.courseName}</td>
+          <td>${c.courseCode}</td>
+          <td>Rs.${parseFloat(c.courseFee).toLocaleString()}</td>
+          <td>${c.duration || '—'}</td>
+          <td><span class="badge ${c.isActive ? 'badge-success' : 'badge-danger'}">${c.isActive ? 'Active' : 'Inactive'}</span></td>
+          <td style="display:flex;gap:6px">
+            <button class="btn-icon btn-view" onclick="viewCourse(${c.id})">👁</button>
+            <button class="btn-icon btn-edit" onclick="location.href='edit-course.html?id=${c.id}'">✏️</button>
+            <button class="btn-icon btn-delete" onclick="deleteCourse(${c.id})">🗑</button>
+          </td>
+        </tr>`).join('');
+    } catch (e) {
+      showToast('Failed to load courses', 'error');
+    }
+  }
+
+  async function viewCourse(id) {
+    try {
+      const c = await Http.get(`/api/courses/${id}`);
+      document.getElementById('viewContent').innerHTML = `
+        <p><strong>Name:</strong> ${c.courseName}</p>
+        <p><strong>Code:</strong> ${c.courseCode}</p>
+        <p><strong>Duration:</strong> ${c.duration || '—'}</p>
+        <p><strong>Fee:</strong> Rs.${parseFloat(c.courseFee).toLocaleString()}</p>
+        <p><strong>Status:</strong> ${c.isActive ? 'Active' : 'Inactive'}</p>
+        <p><strong>Enrolled Students:</strong> ${c.enrolledStudents}</p>
+        <p style="margin-top:8px"><strong>Description:</strong><br>${c.description || '—'}</p>`;
+      document.getElementById('viewModal').style.display = 'flex';
+    } catch (e) { showToast('Failed to load course', 'error'); }
+  }
+
+  async function deleteCourse(id) {
+    if (!confirmDelete('Delete this course? Enrolled students will lose this course.')) return;
+    try {
+      await Http.delete(`/api/courses/${id}`);
+      showToast('Course deleted successfully');
+      loadCourses();
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  function closeModal() {
+    document.getElementById('viewModal').style.display = 'none';
+  }
+
+  loadCourses();
+</script>
+</body>
+</html>
